@@ -18,6 +18,7 @@ const getRoom = (roomId) => {
       awareness: new awarenessProtocol.Awareness(doc),
       saveTimer: null,
       initPromise: null,
+      persistPromise: Promise.resolve(),
     };
     rooms.set(roomId, room);
   }
@@ -25,17 +26,29 @@ const getRoom = (roomId) => {
   return room;
 };
 
-const persistRoom = async (roomId) => {
+const persistRoom = async (roomId, { saveContent = false } = {}) => {
   const room = rooms.get(roomId);
   if (!room) return;
 
-  const yjsState = Y.encodeStateAsUpdate(room.doc);
-  const yjsStateVector = Y.encodeStateVector(room.doc);
+  const persistPromise = room.persistPromise.catch(() => {}).then(async () => {
+    if (rooms.get(roomId) !== room) return;
 
-  await DocumentModel.findByIdAndUpdate(roomId, {
-    yjsState: Buffer.from(yjsState),
-    yjsStateVector: Buffer.from(yjsStateVector),
+    const yjsState = Y.encodeStateAsUpdate(room.doc);
+    const yjsStateVector = Y.encodeStateVector(room.doc);
+    const update = {
+      yjsState: Buffer.from(yjsState),
+      yjsStateVector: Buffer.from(yjsStateVector),
+    };
+
+    if (saveContent) {
+      update.content = room.doc.getText('shared-text').toString();
+    }
+
+    await DocumentModel.findByIdAndUpdate(roomId, update);
   });
+
+  room.persistPromise = persistPromise;
+  await persistPromise;
 };
 
 const scheduleRoomSave = (roomId) => {
@@ -62,6 +75,8 @@ const cleanupRoom = async (roomId) => {
   } catch (error) {
     console.error('Error persisting room during cleanup:', error);
   }
+
+  if (rooms.get(roomId) !== room || room.users.size > 0) return;
 
   room.awareness.destroy();
   room.doc.destroy();
@@ -112,9 +127,9 @@ const handleConnection = async (socket, io, userId) => {
           });
       }
 
-      await room.initPromise;
-
       room.users.set(userId, { username, userId });
+
+      await room.initPromise;
 
       io.to(roomId).emit('someoneJoined', {
         username,
@@ -258,15 +273,7 @@ const handleConnection = async (socket, io, userId) => {
       const roomId = data.docId.toString();
       const room = rooms.get(roomId);
       if (room) {
-        // Save Yjs state to database
-        const yjsState = Y.encodeStateAsUpdate(room.doc);
-        const yjsStateVector = Y.encodeStateVector(room.doc);
-
-        await DocumentModel.findByIdAndUpdate(roomId, {
-          content: data.data,
-          yjsState: Buffer.from(yjsState),
-          yjsStateVector: Buffer.from(yjsStateVector)
-        });
+        await persistRoom(roomId, { saveContent: true });
       } else {
         await DocumentModel.findByIdAndUpdate(roomId, { content: data.data });
       }

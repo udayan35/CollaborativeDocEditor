@@ -1,4 +1,5 @@
 import express from 'express';
+import { createServer } from 'http';
 import { Server } from 'socket.io';
 import { socketCtrl } from './controllers/socket.controller.js';
 import { fileURLToPath } from 'url';
@@ -9,6 +10,7 @@ import userRouter from './routes/user.routes.js';
 import documentRouter from './routes/document.routes.js';
 import dbConnect from './utils/dbConnect.js';
 import cors from 'cors';
+import mongoose from 'mongoose';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -16,9 +18,24 @@ dotenv.config({ path: path.resolve(__dirname, '.env') });
 
 const app = express();
 const PORT = process.env.PORT || 8080;
+const allowedOrigins = (process.env.CLIENT_ORIGINS || process.env.FRONTEND_URL || '')
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+const corsOrigin = allowedOrigins.length > 0 ? allowedOrigins : '*';
+const corsOptions = {
+  origin: corsOrigin,
+  methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+};
 
 app.use(express.json());
-app.use(cors());
+app.use(cors(corsOptions));
+app.get('/health', (_req, res) => {
+  const isDatabaseConnected = mongoose.connection.readyState === 1;
+  res.status(isDatabaseConnected ? 200 : 503).json({
+    status: isDatabaseConnected ? 'ok' : 'database unavailable',
+  });
+});
 
 const clientDistPath = path.join(__dirname, 'client', 'dist');
 app.use('/api/v1/users', userRouter);
@@ -35,17 +52,23 @@ if (fs.existsSync(clientDistPath)) {
   });
 }
 
-const server = app.listen(PORT, async () => {
-  await dbConnect();
-  console.log(`Server is running on http://localhost:${PORT}`);
-});
+const server = createServer(app);
 
 const io = new Server(server, {
   pingTimeout: 60000,
-  cors: {
-    origin: '*',
-    methods: ['GET', 'POST']
-  },
+  cors: corsOptions,
 });
 
 socketCtrl(io);
+
+const startServer = async () => {
+  await dbConnect();
+  server.listen(PORT, () => {
+    console.log(`Server is running on port ${PORT}`);
+  });
+};
+
+startServer().catch((error) => {
+  console.error('Server startup failed:', error);
+  process.exitCode = 1;
+});

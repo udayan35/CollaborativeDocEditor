@@ -8,11 +8,13 @@ const __dirname = path.dirname(__filename);
 dotenv.config({ path: path.resolve(__dirname, '../.env') });
 
 const dbConnect = async () => {
-
     const db = process.env.MONGODB_URI;
-    await mongoose.connect(db)
-        .then(() => console.log('Connected to MongoDB...'))
-        .catch(err => console.log('Could not connect to MongoDB...', err));
+    if (!db) {
+        throw new Error('MONGODB_URI is not configured');
+    }
+
+    await mongoose.connect(db);
+    console.log('Connected to MongoDB...');
 }
 
 export default dbConnect;

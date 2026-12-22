@@ -2,7 +2,7 @@ import  { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../../context/authContext';
 import { toast } from 'react-toastify';
-import { login } from '../../helpers/auth/auth.helper.js';
+import { login, resendVerification } from '../../helpers/auth/auth.helper.js';
 import { useSupplier } from '../../context/supplierContext';
 
 const Login = () => {
@@ -14,14 +14,17 @@ const Login = () => {
     if (auth?.user) {
       navigate('/home');
     }
-  }, [auth]);
+  }, [auth, navigate]);
 
   const [userCreds, setUser] = useState({
     email: '',
     password: '',
   });
+  const [canResendVerification, setCanResendVerification] = useState(false);
+  const [resendingVerification, setResendingVerification] = useState(false);
 
   const handleChange = (e) => {
+    setCanResendVerification(false);
     setUser((prevUser) => ({
       ...prevUser,
       [e.target.id]: e.target.value,
@@ -35,6 +38,7 @@ const Login = () => {
     const { message, user, token, status } = result;
 
     if (status === 200) {
+      setCanResendVerification(false);
       setAuth({
         ...auth,
         user,
@@ -45,7 +49,18 @@ const Login = () => {
       return;
     }
 
+    setCanResendVerification(result?.code === 'EMAIL_NOT_VERIFIED');
     toast(message, { type: 'error' });
+  };
+
+  const handleResendVerification = async () => {
+    setResendingVerification(true);
+    const result = await resendVerification(userCreds.email).finally(() => setResendingVerification(false));
+    if (result?.status === 200) {
+      toast.success(result.message);
+      return;
+    }
+    toast.error(result?.message || 'Unable to send verification email right now.');
   };
 
   return (
@@ -81,6 +96,16 @@ const Login = () => {
             <button disabled={loading} type="submit" className={`rounded px-4 py-2 font-medium ${darkMode ? 'bg-white text-gray-900 hover:bg-gray-200' : 'bg-blue-600 text-white hover:bg-blue-700'}`}>
               {loading ? 'Logging In...' : 'Login'}
             </button>
+            {canResendVerification && (
+              <button
+                disabled={resendingVerification || !userCreds.email}
+                type="button"
+                onClick={handleResendVerification}
+                className={`rounded border px-4 py-2 font-medium ${darkMode ? 'border-gray-500 text-white hover:bg-gray-700' : 'border-blue-600 text-blue-700 hover:bg-blue-50'}`}
+              >
+                {resendingVerification ? 'Sending...' : 'Resend verification email'}
+              </button>
+            )}
           </div>
         </form>
         <hr className={`my-6 ${darkMode ? 'border-gray-600' : 'border-gray-300'}`} />

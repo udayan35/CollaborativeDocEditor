@@ -9,6 +9,8 @@
   "type": "module",
   "scripts": {
     "start": "node server.js",
+    "test": "node --test",
+    "test:load": "node --test benchmarks/socket.load.js",
     "frontend-build": "cd client && npm install && npm run build",
     "backend-build": "npm install",
     "build": "npm run frontend-build && npm run backend-build",
@@ -27,5 +29,8 @@
     "socket.io": "^4.7.4",
     "y-protocols": "^1.0.7",
     "yjs": "^13.6.32"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.4"
   }
 }

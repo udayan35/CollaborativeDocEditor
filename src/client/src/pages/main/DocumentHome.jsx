@@ -7,12 +7,14 @@ import { createNewDoc, deleteTheDoc, getAllLoggedInUserDocs } from '../../helper
 import { toast } from 'react-toastify';
 import { useSupplier } from '../../context/supplierContext';
 import { useNavigate } from 'react-router-dom';
+import { resendVerification } from '../../helpers/auth/auth.helper.js';
 
 const DocumentHome = () => {
 
     const { auth } = useAuth();
     const [data, setData] = useState([{}]);
     const [title, setTitle] = useState('');
+    const [resendingVerification, setResendingVerification] = useState(false);
     const { loading, setLoading, shouldUpdate, triggerUpdate } = useSupplier();
     const navigator = useNavigate();
 
@@ -21,7 +23,7 @@ const DocumentHome = () => {
             toast.error('Please Login to continue');
             navigator('/');
         }
-    }, [auth]);
+    }, [auth, navigator]);
 
     useEffect(() => {
 
@@ -47,7 +49,7 @@ const DocumentHome = () => {
         auth?.token ? document.title = `Welcome ${auth?.user?.username} 👋` : null
 
 
-    }, [auth?.token, shouldUpdate]);
+    }, [auth?.token, auth?.user?.username, shouldUpdate]);
 
     const handleAdd = async (e) => {
         e.preventDefault();
@@ -80,6 +82,16 @@ const DocumentHome = () => {
         toast.error(res?.message);
     }
 
+    const handleResendVerification = async () => {
+        setResendingVerification(true);
+        const result = await resendVerification(auth?.user?.email).finally(() => setResendingVerification(false));
+        if (result?.status === 200) {
+            toast.success(result.message);
+            return;
+        }
+        toast.error(result?.message || 'Unable to send verification email right now.');
+    };
+
     return (
         <>
             <div className="mx-auto my-4 max-w-7xl px-4">
@@ -104,6 +116,20 @@ const DocumentHome = () => {
                         </button>
                     </div>
                 </div>
+
+                {auth?.user?.isVerified === false && (
+                    <div className="mx-3 mt-4 flex flex-wrap items-center justify-between gap-3 rounded border border-amber-300 bg-amber-50 p-4 text-amber-950">
+                        <p>Your email address is not verified. Resend the verification email to complete account setup.</p>
+                        <button
+                            type="button"
+                            disabled={resendingVerification}
+                            onClick={handleResendVerification}
+                            className="rounded bg-amber-700 px-4 py-2 font-medium text-white hover:bg-amber-800 disabled:opacity-60"
+                        >
+                            {resendingVerification ? 'Sending...' : 'Resend verification email'}
+                        </button>
+                    </div>
+                )}
 
                 {/* Cards Section */}
                 <div className="my-4 grid grid-cols-1 justify-center gap-6 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">

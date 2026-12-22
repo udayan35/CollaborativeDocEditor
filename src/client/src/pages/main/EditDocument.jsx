@@ -10,6 +10,7 @@ import Editor from './Editor.jsx';
 import * as Y from 'yjs';
 import { SocketIOProvider } from '../../helpers/YjsProvider';
 import { QuillYjsBinding } from '../../helpers/QuillYjsBinding';
+import { hydrateLegacySnapshot } from '../../helpers/documentHydration';
 
 const EditDocument = () => {
     const [currentUsers, setCurrentUsers] = useState([]);
@@ -25,6 +26,9 @@ const EditDocument = () => {
     const ydocRef = useRef(null);
     const providerRef = useRef(null);
     const bindingRef = useRef(null);
+    const editRevisionRef = useRef(0);
+    const pendingSnapshotRef = useRef(null);
+    const hydrateSnapshotRef = useRef(() => {});
 
     const handleAddCollaborator = async () => {
         setLoading(true);
@@ -55,10 +59,23 @@ const EditDocument = () => {
                 
                 // Set up Quill-Yjs binding
                 bindingRef.current = new QuillYjsBinding(quill, ytext);
+
+                const hydratePendingSnapshot = () => {
+                    if (!pendingSnapshotRef.current || !providerRef.current?.synced) return;
+                    hydrateLegacySnapshot(
+                        bindingRef.current,
+                        ytext,
+                        pendingSnapshotRef.current,
+                        providerRef.current.synced
+                    );
+                    pendingSnapshotRef.current = null;
+                };
+                hydrateSnapshotRef.current = hydratePendingSnapshot;
                 
                 // Listen for sync completion
                 ydocRef.current.on('synced', (isSynced) => {
                     if (isSynced) {
+                        hydratePendingSnapshot();
                         quill.enable();
                         console.log('Document synchronized with Yjs');
                         toast.success('Document synchronized');//20704 //17605
@@ -82,6 +99,7 @@ const EditDocument = () => {
         const ytext = ydocRef.current.getText('shared-text');
 
         const handleYjsUpdate = () => {
+            editRevisionRef.current += 1;
             setIsModified(true);
         };
 
@@ -101,6 +119,7 @@ const EditDocument = () => {
                 try {
                     const ytext = ydocRef.current.getText('shared-text');
                     const content = ytext.toString();
+                    const savedRevision = editRevisionRef.current;
                     
                     toast.info('Saving document...');
                     socket.emit("save-doc", { docId: currentDoc?._id, data: content }, (error) => {
@@ -109,7 +128,9 @@ const EditDocument = () => {
                             toast.error('Failed to save document');
                         } else {
                             toast.success('Document saved successfully');
-                            setIsModified(false);
+                            if (editRevisionRef.current === savedRevision) {
+                                setIsModified(false);
+                            }
                         }
                     });
                 } catch (error) {
@@ -130,6 +151,7 @@ const EditDocument = () => {
             try {
                 const ytext = ydocRef.current.getText('shared-text');
                 const content = ytext.toString();
+                const savedRevision = editRevisionRef.current;
                 
                 socket.emit("save-doc", { docId: currentDoc?._id, data: content }, (error) => {
                     if (error) {
@@ -137,7 +159,9 @@ const EditDocument = () => {
                         toast.error('Failed to save document');
                     } else {
                         toast.success('Document saved successfully');
-                        setIsModified(false);
+                        if (editRevisionRef.current === savedRevision) {
+                            setIsModified(false);
+                        }
                     }
                 });
             } catch (error) {
@@ -194,12 +218,9 @@ const EditDocument = () => {
             setCurrentUsers(data?.roomUsers);
         };
 
-        const handleInitialLoad = ({ content }) => {
-            const ytext = ydocRef.current?.getText('shared-text');
-            if (content && ytext?.length === 0) {
-                bindingRef.current?.setContents(content);
-            }
-            quill.enable();
+        const handleInitialLoad = (snapshot) => {
+            pendingSnapshotRef.current = snapshot;
+            hydrateSnapshotRef.current();
         };
 
         socket.once('load-document', handleInitialLoad);
@@ -232,6 +253,8 @@ const EditDocument = () => {
             socket.off('someoneLeft', handleSomeoneLeft);
             socket.off('load-document', handleInitialLoad);
             setCurrentUsers([]);
+            pendingSnapshotRef.current = null;
+            hydrateSnapshotRef.current = () => {};
 
             // Cleanup Yjs provider and binding
             if (bindingRef.current) {

@@ -1,3 +1,5 @@
+import { API } from '../config.js';
+
 export const setLocalStorageWithExpiry = (key, data, expirationMinutes) => {
     const now = new Date();
     const item = {
@@ -35,7 +37,7 @@ export const login = async (user) => {
 
         const { email, password } = user;
 
-        const res = await fetch(`${import.meta.env.VITE_APP_BACKEND_URL || '/api/v1' }/users/login`, {
+        const res = await fetch(`${API}/users/login`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'
@@ -49,12 +51,28 @@ export const login = async (user) => {
             setLocalStorageWithExpiry('auth', data, 60); // 60 minutes expiration
             return { status: 200, user: data.user, token: data.token, message: data.message };
         }
-        return { status: 500, message: data.message };
+        return { status: res.status, code: data.code, message: data.message };
 
     } catch (error) {
         console.log(error);
     }
 }
+
+export const resendVerification = async (email) => {
+    try {
+        const res = await fetch(`${API}/users/resend-verification`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ email })
+        });
+        const data = await res.json().catch(() => ({}));
+        return { status: res.status, message: data.message };
+    } catch (error) {
+        return { status: 500, message: error.message };
+    }
+};
 
 export const register = async (user) => {
 
@@ -62,7 +80,7 @@ export const register = async (user) => {
 
         const { username, email, password } = user;
 
-        const res = await fetch(`${import.meta.env.VITE_APP_BACKEND_URL || '/api/v1' }/users/register`, {
+        const res = await fetch(`${API}/users/register`, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'

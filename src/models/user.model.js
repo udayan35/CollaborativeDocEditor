@@ -33,6 +33,10 @@ const userSchema = new mongoose.Schema({
         type: String
     },
 
+    verificationEmailSentAt: {
+        type: Date
+    },
+
     isVerified: {
         type: Boolean,
         default: false

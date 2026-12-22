@@ -11,3 +11,54 @@
 .ql-toolbar {
     color: white;
 }
+
+.quill-image-tools {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid #d1d5db;
+    border-top: 0;
+    background: #f9fafb;
+    color: #111827;
+}
+
+.quill-image-tools[hidden] {
+    display: none;
+}
+
+.quill-image-tools button {
+    border: 1px solid #9ca3af;
+    border-radius: 0.25rem;
+    padding: 0.25rem 0.5rem;
+}
+
+.quill-image-tools__label {
+    font-weight: 600;
+}
+
+.quill-image-tools__width {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.quill-image-tools__width input {
+    width: 8rem;
+}
+
+.quill-image-tools__hint {
+    color: #4b5563;
+    font-size: 0.875rem;
+}
+
+.ql-editor img {
+    max-width: 100%;
+    height: auto;
+}
+
+.ql-editor img.quill-image-selected {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}

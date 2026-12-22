@@ -1,7 +1,5 @@
-import * as Y from 'yjs';
-
 /**
- * Binding between Quill 1.3.7 and Y.Text for real-time collaboration
+ * Binding between Quill 1.3.7 and Y.Text for real-time collaboration.
  */
 export class QuillYjsBinding {
   constructor(quill, ytext) {
@@ -14,9 +12,9 @@ export class QuillYjsBinding {
   }
 
   setupQuillListener() {
-    this.handleQuillChange = (delta, oldDelta, source) => {
-      if (source === 'user') {
-        this.applyQuillChangesToYjs(delta, oldDelta);
+    this.handleQuillChange = (delta, _oldDelta, source) => {
+      if (source === 'user' && !this.isUpdating) {
+        this.applyQuillChangesToYjs(delta);
       }
     };
 
@@ -33,25 +31,13 @@ export class QuillYjsBinding {
     this.ytext.observe(this.handleYjsChange);
   }
 
-  applyQuillChangesToYjs(delta, oldDelta) {
+  applyQuillChangesToYjs(delta) {
     if (!delta || !delta.ops) return;
 
-    const ytext = this.ytext;
-    let index = 0;
     this.isUpdating = true;
 
     try {
-      for (const op of delta.ops) {
-        if (op.retain) {
-          index += op.retain;
-        } else if (op.insert) {
-          const text = typeof op.insert === 'string' ? op.insert : '\n';
-          ytext.insert(index, text);
-          index += text.length;
-        } else if (op.delete) {
-          ytext.delete(index, op.delete);
-        }
-      }
+      this.ytext.applyDelta(delta.ops);
     } catch (error) {
       console.error('Error applying Quill changes to Yjs:', error);
     } finally {
@@ -64,13 +50,10 @@ export class QuillYjsBinding {
 
     try {
       if (event.delta.length > 0) {
-        const currentContents = this.quill.getContents();
         const selection = this.quill.getSelection();
         
-        // Apply changes to Quill
         this.quill.updateContents({ ops: event.delta }, 'silent');
         
-        // Restore selection if exists
         if (selection) {
           this.quill.setSelection(selection.index, selection.length, 'silent');
         }
@@ -87,9 +70,10 @@ export class QuillYjsBinding {
   }
 
   setContents(text) {
+    if (this.ytext.length > 0) return false;
+
     this.isUpdating = true;
     try {
-      this.ytext.delete(0, this.ytext.length);
       if (text) {
         this.ytext.insert(0, text);
       }
@@ -97,6 +81,7 @@ export class QuillYjsBinding {
     } finally {
       this.isUpdating = false;
     }
+    return true;
   }
 
   destroy() {
