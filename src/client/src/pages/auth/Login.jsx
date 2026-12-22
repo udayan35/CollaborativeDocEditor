@@ -80,6 +80,7 @@ const Login = () => {
               required
             />
           </div>
+          
           <div className="mb-4">
             <label htmlFor="password" className="mb-1 block">Password</label>
             <input
@@ -116,6 +117,15 @@ const Login = () => {
           </Link>
         </p>
       </div>
+      <div>
+            <h3>Demo verified Email</h3>
+            <p className="text-sm text-gray-500">
+              Use <strong>demo@owner.com</strong> with password <strong>hello1234</strong> to log in.
+            </p>
+            <p className="text-sm text-gray-500">
+              Use <strong>demo@collaborator.com</strong> with password <strong>bye4321</strong> to log in.
+            </p>
+          </div>
     </div>
   );
 };

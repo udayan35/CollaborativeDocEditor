@@ -11,9 +11,8 @@
     "start": "node server.js",
     "test": "node --test",
     "test:load": "node --test benchmarks/socket.load.js",
-    "frontend-build": "cd client && npm install && npm run build",
-    "backend-build": "npm install",
-    "build": "npm run frontend-build && npm run backend-build",
+    "frontend-build": "npm --prefix client ci --legacy-peer-deps && npm --prefix client run build",
+    "build": "npm run frontend-build",
     "dev": "nodemon server.js"
   },
   "dependencies": {

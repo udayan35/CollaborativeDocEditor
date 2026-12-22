@@ -64,7 +64,7 @@ The browser uses HTTP for account and document management, and a persistent Sock
 | `src/test/` | Backend unit and concurrency tests |
 | `src/benchmarks/socket.load.js` | Local Socket.IO multi-client convergence/latency benchmark |
 | `docs/architecture.md` | High- and low-level design and request flows |
-| `docs/deployment-vercel.md` | Deployment instructions |
+| `docs/deployment.md` | Single-service deployment instructions |
 
 ## Run locally
 
@@ -150,10 +150,10 @@ Run client-side Yjs/Quill binding tests for formatting, images, hydration, and c
 npm --prefix src/client test
 ```
 
-Build the frontend:
+Build the production frontend bundle that Express serves:
 
 ```bash
-npm --prefix src/client run build
+npm --prefix src run build
 ```
 
 Run the optional local Socket.IO benchmark:
@@ -166,7 +166,7 @@ The benchmark connects 10 local clients and sends 200 edits, then checks converg
 
 ## Deployment
 
-Deploy the Vite frontend to Vercel and the Express/Socket.IO backend to a persistent Node.js host. The live collaboration server needs a persistent connection and process-local room state, so do not deploy it as a Vercel Function. Follow [docs/deployment-vercel.md](docs/deployment-vercel.md) for the full setup.
+Deploy the Express/Socket.IO backend and React frontend together as one persistent Node.js service. The deployment builds the Vite frontend and Express serves the generated files. The live collaboration server needs a persistent connection and process-local room state, so do not deploy it as a Vercel Function. Follow [docs/deployment.md](docs/deployment.md) for the full setup.
 
 ## Design and operational notes
 
